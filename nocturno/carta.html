@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Nocturno</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --crimson: #c9183a;
+    --blood: #6e0b1e;
+    --silver: #e6e0ec;
+    --bone: #f0e8da;
+    --bone-dim: #b5a998;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #000000;
+    font-family: 'Cormorant Garamond', serif;
+    color: var(--bone);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+  .vignette {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none;
+    background: radial-gradient(circle at center, transparent 34%, rgba(0,0,0,0.88) 100%);
+  }
+  .hero-ui {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding-bottom: 90px; pointer-events: none;
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .hero-ui.hidden { opacity: 0; transform: translateY(16px); pointer-events: none; }
+  .gothic-title {
+    font-family: 'UnifrakturMaguntia', cursive;
+    font-size: clamp(2.2rem, 6.5vw, 4.6rem);
+    font-weight: 400; color: var(--bone);
+    text-shadow: 0 0 24px rgba(201, 24, 58, 0.75), 0 0 50px rgba(110, 11, 30, 0.5);
+    margin-bottom: 6px; text-align: center;
+  }
+  .gothic-sub {
+    font-style: italic; font-size: clamp(0.95rem, 2.2vw, 1.25rem);
+    color: var(--silver); opacity: 0.9; margin-bottom: 20px;
+    text-align: center; padding: 0 16px;
+  }
+  .btn-start {
+    pointer-events: auto; background: rgba(18, 4, 9, 0.85);
+    border: 1px solid rgba(201, 24, 58, 0.85); color: var(--bone);
+    font-family: 'Cinzel Decorative', serif; font-size: 0.74rem;
+    letter-spacing: 0.26em; text-transform: uppercase;
+    padding: 13px 30px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 0 26px rgba(201, 24, 58, 0.5);
+    transition: all 0.3s ease;
+    touch-action: manipulation;
+  }
+  .btn-start:hover {
+    background: rgba(150, 14, 42, 0.92);
+    box-shadow: 0 0 40px rgba(220, 35, 75, 0.85); transform: scale(1.04);
+  }
+  .letter {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -46%) scale(0.96);
+    width: min(560px, 92vw); max-height: 78vh; overflow-y: auto;
+    z-index: 20; padding: 38px 32px;
+    background: linear-gradient(180deg, rgba(12, 5, 10, 0.94) 0%, rgba(4, 2, 5, 0.98) 100%);
+    border: 1px solid rgba(201, 24, 58, 0.48); border-radius: 14px;
+    box-shadow: 0 0 60px rgba(150, 15, 40, 0.4), 0 25px 80px #000;
+    backdrop-filter: blur(10px); opacity: 0; pointer-events: none;
+    transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    -webkit-overflow-scrolling: touch;
+  }
+  .letter.open { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+  .letter-close {
+    position: absolute; top: 14px; right: 14px;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(45, 6, 16, 0.85); border: 1px solid rgba(201, 24, 58, 0.55);
+    color: var(--bone); font-size: 1.1rem; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .letter h2 {
+    font-family: 'UnifrakturMaguntia', cursive;
+    font-size: clamp(1.8rem, 6vw, 2.4rem); font-weight: 400; text-align: center;
+    color: var(--bone); text-shadow: 0 0 20px rgba(201, 24, 58, 0.6); margin-bottom: 6px;
+  }
+  .letter .epigraph {
+    font-style: italic; text-align: center; color: var(--bone-dim);
+    margin-bottom: 22px; padding-bottom: 16px;
+    border-bottom: 1px solid rgba(201, 24, 58, 0.25);
+  }
+  .letter p { font-size: clamp(1rem, 2.8vw, 1.15rem); line-height: 1.78; color: var(--bone); margin-bottom: 14px; }
+  .letter .sign {
+    text-align: right; margin-top: 20px;
+    font-family: 'UnifrakturMaguntia', cursive; font-size: 1.6rem; color: #ff4d6d;
+  }
+  .bar {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 25; display: flex; align-items: center; gap: 4px;
+    padding: 6px 10px; border-radius: 999px;
+    background: rgba(10, 4, 8, 0.88);
+    border: 1px solid rgba(201, 24, 58, 0.42);
+    backdrop-filter: blur(8px); max-width: 96vw; overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bar::-webkit-scrollbar { display: none; }
+  .bar button {
+    background: none; border: none; color: var(--bone);
+    font-family: 'Cinzel Decorative', serif; font-size: 0.6rem;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 8px 8px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    touch-action: manipulation;
+  }
+  .bar button:hover { background: rgba(201, 24, 58, 0.32); }
+  .bar span { color: rgba(201, 24, 58, 0.55); }
+  #fileInput { display: none; }
+
+  @media (max-width: 480px) {
+    .bar button { font-size: 0.52rem; padding: 7px 6px; letter-spacing: 0.08em; }
+    .hero-ui { padding-bottom: 70px; }
+    .letter { padding: 30px 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-wrap"></div>
+<div class="vignette"></div>
+
+<div class="hero-ui" id="heroUi">
+  <h1 class="gothic-title">Nocturno</h1>
+  <p class="gothic-sub">“El mundo es feo, pero tú sigues siendo hermosa”</p>
+  <button class="btn-start" id="startBtn" type="button">Iniciar</button>
+</div>
+
+<article class="letter" id="letter">
+  <button class="letter-close" id="closeLetter" type="button" aria-label="Cerrar">×</button>
+  <h2>Para ti</h2>
+  <p class="epigraph">“El mundo es feo, pero tú sigues siendo hermosa”</p>
+  <p>Sé que ha pasado un tiempo desde que no hablamos y de verdad me disculpo de corazón. Lo siento mucho si en algún momento te ofendí o si me comporté mal; sé que a veces soy un desastre, pero te pido perdón de verdad.</p>
+  <p>Aunque me dijiste que no te escribiera más, la verdad es que te echo muchísimo de menos. Extraño a mi amiga la gótica, extraño tener a alguien con quien conversar de verdad; eres la única amiga que tengo y te extraño mucho.</p>
+  <p>No sé qué más decirte sin que suene forzado, solo que lo hice del corazón. No voy a estar encima todo el tiempo, pero sí quería que supieras que te extraño y que ojalá algún día podamos hablar.</p>
+  <div class="sign">— Para ti</div>
+</article>
+
+<div class="bar">
+  <button id="audioToggle" type="button">▶ Música</button>
+  <span>|</span>
+  <button id="loadAudioBtn" type="button">Cargar audio</button>
+  <span>|</span>
+  <button id="shapeBtn" type="button">Forma: Galaxia</button>
+  <span>|</span>
+  <button id="openLetterBtn" type="button">Carta</button>
+</div>
+
+<input type="file" id="fileInput" accept="audio/*">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+<script>
+const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
+
+const COUNT        = isMobile ? 4000 : 8000;
+const CANDLE_COUNT = isMobile ? 8 : 18;
+const BAT_COUNT    = isMobile ? 6 : 12;
+const CROW_COUNT   = isMobile ? 3 : 6;
+const FOG_COUNT    = isMobile ? 400 : 1000;
+const BLOOM_STR    = isMobile ? 0.85 : 1.15;
+const PIXEL_RATIO  = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+const PARTICLE_SIZE = isMobile ? 0.2 : 0.15;
+const PARTICLE_SCALE = 0.78;
+const PARTICLE_OPACITY = 0.68;
+
+const audio = new Audio();
+audio.loop = true;
+const sources = ['cancion.m4a', 'cancion.mp3', 'my_chemical_romance_my_chemical_romance_the_world_is_ugly_offici_2.m4a'];
+let sIdx = 0;
+audio.src = sources[0];
+audio.addEventListener('error', () => {
+  if (sIdx + 1 < sources.length) { sIdx++; audio.src = sources[sIdx]; }
+});
+
+const audioToggle = document.getElementById('audioToggle');
+const fileInput = document.getElementById('fileInput');
+function playAudio() {
+  audio.play().then(() => { audioToggle.textContent = '❚❚ Pausar'; })
+    .catch(() => { audioToggle.textContent = '▶ Música'; });
+}
+audioToggle.addEventListener('click', () => {
+  if (audio.paused) playAudio();
+  else { audio.pause(); audioToggle.textContent = '▶ Música'; }
+});
+document.getElementById('loadAudioBtn').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  audio.src = URL.createObjectURL(file);
+  playAudio();
+});
+
+const wrap = document.getElementById('canvas-wrap');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x030106, 0.022);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 160);
+
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: false, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(PIXEL_RATIO);
+renderer.setClearColor(0x020104, 1);
+wrap.appendChild(renderer.domElement);
+
+function updateCamera() {
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = aspect;
+  if (aspect < 0.85) {
+    camera.fov = 75;
+    camera.position.set(0, 1.5, 22);
+  } else {
+    camera.fov = 58;
+    camera.position.set(0, 0.8, 16);
+  }
+  camera.updateProjectionMatrix();
+}
+updateCamera();
+
+const composer = new THREE.EffectComposer(renderer);
+composer.addPass(new THREE.RenderPass(scene, camera));
+composer.addPass(new THREE.UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight), BLOOM_STR, 0.7, 0.08
+));
+
+const ambient = new THREE.AmbientLight(0x281524, 0.55);
+scene.add(ambient);
+
+const roseLight = new THREE.PointLight(0xd9163c, 3.4, 45);
+roseLight.position.set(0, 4.5, -12);
+scene.add(roseLight);
+
+const silverRimLight = new THREE.DirectionalLight(0xc9b8d8, 0.75);
+silverRimLight.position.set(6, 10, 8);
+scene.add(silverRimLight);
+
+// CEMENTERIO
+const floorMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 70),
+  new THREE.MeshStandardMaterial({ color: 0x07040b, roughness: 0.8, metalness: 0.2 })
+);
+floorMesh.rotation.x = -Math.PI / 2;
+floorMesh.position.y = -7.2;
+scene.add(floorMesh);
+
+const treeMat = new THREE.MeshStandardMaterial({ color: 0x080407, roughness: 0.95, metalness: 0.05 });
+
+function createDeadTree(x, z, s) {
+  const tree = new THREE.Group();
+  function branch(start, dir, len, thick, depth) {
+    const end = start.clone().add(dir.clone().multiplyScalar(len));
+    const ctrl = start.clone().add(end).multiplyScalar(0.5).add(new THREE.Vector3(
+      (Math.random() - 0.5) * len * 0.5,
+      (Math.random() - 0.5) * len * 0.3,
+      (Math.random() - 0.5) * len * 0.5
+    ));
+    const curve = new THREE.QuadraticBezierCurve3(start, ctrl, end);
+    const geo = new THREE.TubeGeometry(curve, 6, thick, 5, false);
+    tree.add(new THREE.Mesh(geo, treeMat));
+    if (depth > 0) {
+      const n = 2 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < n; i++) {
+        const nd = dir.clone();
+        nd.applyEuler(new THREE.Euler(
+          (Math.random() - 0.5) * 1.5,
+          (Math.random() - 0.5) * 1.5,
+          (Math.random() - 0.5) * 1.5
+        ));
+        nd.y += 0.15;
+        nd.normalize();
+        branch(end, nd, len * 0.68, thick * 0.65, depth - 1);
+      }
+    }
+  }
+  branch(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0), 3.0 * s, 0.24 * s, 3);
+  tree.position.set(x, -7.2, z);
+  return tree;
+}
+
+const treeData = isMobile
+  ? [[-8.5, -13, 1.5], [9.5, -14, 1.7], [-2, -18, 1.3]]
+  : [[-8.5, -13, 1.5], [9.5, -14, 1.7], [-7, 2, 1.0], [7.5, 3, 1.1], [-2, -18, 1.3]];
+for (const [x, z, s] of treeData) scene.add(createDeadTree(x, z, s));
+
+const stoneMat2 = new THREE.MeshStandardMaterial({ color: 0x1a1218, roughness: 0.92, metalness: 0.1 });
+
+function createGravestone(x, z, ry, s) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9 * s, 1.3 * s, 0.18 * s), stoneMat2);
+  body.position.y = 0.65 * s; g.add(body);
+  const top = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45 * s, 0.45 * s, 0.18 * s, 14, 1, false, 0, Math.PI),
+    stoneMat2
+  );
+  top.rotation.x = Math.PI / 2; top.rotation.z = Math.PI / 2;
+  top.position.y = 1.3 * s; g.add(top);
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.08 * s, 0.5 * s, 0.05 * s), stoneMat2);
+  crossV.position.set(0, 1.05 * s, 0.11 * s); g.add(crossV);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.3 * s, 0.08 * s, 0.05 * s), stoneMat2);
+  crossH.position.set(0, 1.15 * s, 0.11 * s); g.add(crossH);
+  g.position.set(x, -7.2, z);
+  g.rotation.y = ry;
+  g.rotation.z = (Math.random() - 0.5) * 0.08;
+  return g;
+}
+
+const gravePositions = isMobile
+  ? [[-4.5, -7, 0.1, 1], [4, -8, -0.15, 1], [-1.5, -12, 0.05, 1.1], [2, -14, -0.1, 0.95], [0, -16, 0, 1.1]]
+  : [[-5, -8, 0.1, 1], [-3.5, -6.5, -0.2, 0.9], [3.2, -7, 0.15, 1],
+     [5, -9.5, -0.1, 1.05], [-1.5, -12, 0.05, 1.1], [1.8, -13.5, -0.15, 0.95],
+     [-7.5, -4, 0.2, 0.9], [7.5, -4.5, -0.2, 1], [0, -16.5, 0, 1.15],
+     [-4, -17, 0.12, 1], [4.5, -17.5, -0.1, 1]];
+for (const [x, z, ry, s] of gravePositions) scene.add(createGravestone(x, z, ry, s));
+
+const ironMat = new THREE.MeshStandardMaterial({ color: 0x0a0507, roughness: 0.65, metalness: 0.5 });
+const crossGroup = new THREE.Group();
+const cV = new THREE.Mesh(new THREE.BoxGeometry(0.3, 7.5, 0.3), ironMat);
+cV.position.y = 3.75; crossGroup.add(cV);
+const cH = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.3, 0.3), ironMat);
+cH.position.y = 5.3; crossGroup.add(cH);
+const cTip = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.0, 4), ironMat);
+cTip.position.y = 8.0; cTip.rotation.y = Math.PI / 4; crossGroup.add(cTip);
+const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.4, 12), stoneMat2);
+cBase.position.y = 0.2; crossGroup.add(cBase);
+crossGroup.position.set(0, -7.2, -15);
+scene.add(crossGroup);
+
+const glowCanvas = document.createElement('canvas');
+glowCanvas.width = 256; glowCanvas.height = 256;
+const gg = glowCanvas.getContext('2d');
+const gGrad = gg.createRadialGradient(128, 128, 0, 128, 128, 128);
+gGrad.addColorStop(0, 'rgba(190, 20, 45, 0.7)');
+gGrad.addColorStop(0.45, 'rgba(110, 12, 28, 0.3)');
+gGrad.addColorStop(1, 'rgba(0,0,0,0)');
+gg.fillStyle = gGrad;
+gg.fillRect(0, 0, 256, 256);
+const bloodGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: new THREE.CanvasTexture(glowCanvas),
+  blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.75
+}));
+bloodGlow.scale.set(40, 28, 1);
+bloodGlow.position.set(0, -1, -24);
+scene.add(bloodGlow);
+
+// GOTHIC PACK
+function makeFogSprite() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(60,10,25,0.5)');
+  grd.addColorStop(0.5, 'rgba(30,5,15,0.25)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+const candleGroup = new THREE.Group();
+scene.add(candleGroup);
+const candles = [];
+
+function createCandle(x, z) {
+  const g = new THREE.Group();
+  const wax = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.08, 0.5 + Math.random() * 0.5, 8),
+    new THREE.MeshStandardMaterial({ color: 0xd8ccb0, roughness: 0.9 })
+  );
+  wax.position.y = 0.25; g.add(wax);
+  const fc = document.createElement('canvas');
+  fc.width = 64; fc.height = 64;
+  const fg = fc.getContext('2d');
+  const fgr = fg.createRadialGradient(32, 40, 0, 32, 32, 32);
+  fgr.addColorStop(0, 'rgba(255,245,200,1)');
+  fgr.addColorStop(0.35, 'rgba(255,160,60,0.9)');
+  fgr.addColorStop(1, 'rgba(200,20,20,0)');
+  fg.fillStyle = fgr; fg.fillRect(0, 0, 64, 64);
+  const flame = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(fc),
+    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true
+  }));
+  flame.scale.set(0.45, 0.65, 1);
+  flame.position.y = 0.72; g.add(flame);
+  const light = new THREE.PointLight(0xff7733, 1.4, 7);
+  light.position.y = 0.75; g.add(light);
+  g.position.set(x, -7.2, z);
+  candleGroup.add(g);
+  return { flame, light, base: 1.4 };
+}
+for (let i = 0; i < CANDLE_COUNT; i++) {
+  const side = i % 2 === 0 ? -1 : 1;
+  const x = side * (4 + Math.random() * 6);
+  const z = -14 + Math.random() * 20;
+  candles.push(createCandle(x, z));
+}
+
+function makeBatTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0a0408';
+  g.beginPath();
+  g.moveTo(64, 45);
+  g.bezierCurveTo(35, 30, 10, 45, 4, 75);
+  g.bezierCurveTo(20, 62, 38, 70, 50, 82);
+  g.lineTo(64, 68); g.lineTo(78, 82);
+  g.bezierCurveTo(90, 70, 108, 62, 124, 75);
+  g.bezierCurveTo(118, 45, 93, 30, 64, 45);
+  g.fill();
+  g.fillStyle = '#c9183a';
+  g.beginPath(); g.arc(57, 58, 2, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(71, 58, 2, 0, Math.PI * 2); g.fill();
+  return new THREE.CanvasTexture(c);
+}
+const batTex = makeBatTexture();
+const bats = [];
+for (let i = 0; i < BAT_COUNT; i++) {
+  const bat = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: batTex, transparent: true, opacity: 0.85, depthWrite: false
+  }));
+  bat.scale.set(1.3, 1.3, 1);
+  bat.userData = {
+    radius: 5 + Math.random() * 8,
+    speed: 0.25 + Math.random() * 0.4,
+    phase: Math.random() * Math.PI * 2,
+    yBase: -3 + Math.random() * 7,
+    yAmp: 0.5 + Math.random() * 1.5
+  };
+  scene.add(bat); bats.push(bat);
+}
+
+function makeCrowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#050205';
+  g.beginPath(); g.ellipse(64, 70, 14, 20, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(64, 48, 10, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(58, 46); g.lineTo(70, 50); g.lineTo(58, 52); g.fill();
+  g.beginPath(); g.moveTo(50, 72); g.lineTo(20, 60); g.lineTo(48, 88); g.fill();
+  g.beginPath(); g.moveTo(78, 72); g.lineTo(108, 60); g.lineTo(80, 88); g.fill();
+  g.fillStyle = '#ff2233';
+  g.beginPath(); g.arc(60, 46, 1.5, 0, Math.PI * 2); g.fill();
+  return new THREE.CanvasTexture(c);
+}
+const crowTex = makeCrowTexture();
+const crows = [];
+for (let i = 0; i < CROW_COUNT; i++) {
+  const crow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: crowTex, transparent: true, opacity: 0.9, depthWrite: false
+  }));
+  crow.scale.set(1.8, 1.8, 1);
+  crow.userData = {
+    radius: 8 + Math.random() * 6,
+    speed: 0.18 + Math.random() * 0.25,
+    phase: Math.random() * Math.PI * 2,
+    yBase: 1 + Math.random() * 4,
+    yAmp: 0.8 + Math.random() * 1.2
+  };
+  scene.add(crow); crows.push(crow);
+}
+
+const fogGeo = new THREE.BufferGeometry();
+const fogPos = new Float32Array(FOG_COUNT * 3);
+for (let i = 0; i < FOG_COUNT; i++) {
+  fogPos[i * 3]     = (Math.random() - 0.5) * 40;
+  fogPos[i * 3 + 1] = -7 + Math.random() * 2.2;
+  fogPos[i * 3 + 2] = (Math.random() - 0.5) * 40;
+}
+fogGeo.setAttribute('position', new THREE.BufferAttribute(fogPos, 3));
+const fogParticles = new THREE.Points(fogGeo, new THREE.PointsMaterial({
+  size: 4.5, map: makeFogSprite(), color: 0x3a0815,
+  transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.NormalBlending
+}));
+scene.add(fogParticles);
+
+// PARTÍCULAS
+function makeParticleSprite() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,210,220,0.85)');
+  grad.addColorStop(0.75, 'rgba(180,20,50,0.22)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+const pos = new Float32Array(COUNT * 3);
+const galaxyPos = new Float32Array(COUNT * 3);
+const flowerPos = new Float32Array(COUNT * 3);
+const heartPos = new Float32Array(COUNT * 3);
+const eclipsePos = new Float32Array(COUNT * 3);
+const col = new Float32Array(COUNT * 3);
+
+const cBright = new THREE.Color('#fff0f3');
+const cCrimson = new THREE.Color('#d9163c');
+const cDarkRed = new THREE.Color('#590719');
+
+const blooms = [
+  { bx: 0,    topY: 3.4,  baseX: 0,    curve: 0.4,  rScale: 2.3 },
+  { bx: -4.2, topY: 1.6,  baseX: -2.6, curve: -0.9, rScale: 1.75 },
+  { bx: 4.2,  topY: 1.9,  baseX: 2.6,  curve: 0.9,  rScale: 1.8 }
+];
+
+for (let i = 0; i < COUNT; i++) {
+  const i3 = i * 3;
+  const r = Math.pow(Math.random(), 1.5) * 11;
+  const arm = ((i % 3) / 3) * Math.PI * 2;
+  const twist = r * 0.7;
+  galaxyPos[i3]     = Math.cos(arm + twist) * r + (Math.random() - 0.5) * 1.0;
+  galaxyPos[i3 + 1] = ((Math.random() - 0.5) * 0.65) * (1.2 - r * 0.06);
+  galaxyPos[i3 + 2] = Math.sin(arm + twist) * r + (Math.random() - 0.5) * 1.0;
+
+  const fl = blooms[i % blooms.length];
+  if (i % 5 === 0) {
+    const s = Math.random();
+    const sy = -6.5 + s * (fl.topY + 6.5);
+    const sx = fl.baseX + (fl.bx - fl.baseX) * s + Math.sin(s * Math.PI) * fl.curve;
+    const sz = Math.cos(s * Math.PI * 1.5) * 0.35;
+    flowerPos[i3]     = sx + (Math.random() - 0.5) * 0.14;
+    flowerPos[i3 + 1] = sy;
+    flowerPos[i3 + 2] = sz + (Math.random() - 0.5) * 0.14;
+  } else {
+    const theta = Math.random() * Math.PI * 2;
+    const petalR = Math.abs(Math.cos(2.5 * theta)) * (0.4 + Math.random() * 0.65) * fl.rScale;
+    const cupY = Math.pow(petalR / Math.max(0.1, fl.rScale), 1.4) * 0.85;
+    flowerPos[i3]     = fl.bx + Math.cos(theta) * petalR;
+    flowerPos[i3 + 1] = fl.topY + cupY + (Math.random() - 0.5) * 0.25;
+    flowerPos[i3 + 2] = Math.sin(theta) * petalR;
+  }
+
+  const u = Math.random() * Math.PI * 2;
+  const shell = 0.78 + Math.random() * 0.25;
+  const hx = 16 * Math.pow(Math.sin(u), 3);
+  const hy = 13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u);
+  const hz = (Math.random() - 0.5) * 3.6 * Math.sin(u);
+  heartPos[i3]     = hx * 0.36 * shell;
+  heartPos[i3 + 1] = (hy * 0.36 + 0.8) * shell;
+  heartPos[i3 + 2] = hz;
+
+  if (i % 3 === 0) {
+    const ringR = 5.4 + (Math.random() - 0.5) * 0.55;
+    const ang = Math.random() * Math.PI * 2;
+    const rx = Math.cos(ang) * ringR;
+    const ry = Math.sin(ang) * ringR * 0.34;
+    const rz = Math.sin(ang) * ringR * 0.7;
+    eclipsePos[i3]     = rx * Math.cos(0.35) - ry * Math.sin(0.35);
+    eclipsePos[i3 + 1] = rx * Math.sin(0.35) + ry * Math.cos(0.35);
+    eclipsePos[i3 + 2] = rz;
+  } else {
+    const thetaE = Math.random() * Math.PI * 2;
+    const phiE = Math.acos(2 * Math.random() - 1);
+    const radE = 3.1 + Math.pow(Math.random(), 2) * 0.65;
+    eclipsePos[i3]     = radE * Math.sin(phiE) * Math.cos(thetaE);
+    eclipsePos[i3 + 1] = radE * Math.cos(phiE);
+    eclipsePos[i3 + 2] = radE * Math.sin(phiE) * Math.sin(thetaE);
+  }
+
+  pos[i3]     = galaxyPos[i3];
+  pos[i3 + 1] = galaxyPos[i3 + 1];
+  pos[i3 + 2] = galaxyPos[i3 + 2];
+
+  const t = Math.min(1, r / 10);
+  const mixed = cBright.clone().lerp(cCrimson, t * 0.85).lerp(cDarkRed, Math.pow(t, 2) * 0.7);
+  col[i3] = mixed.r; col[i3 + 1] = mixed.g; col[i3 + 2] = mixed.b;
+}
+
+const geom = new THREE.BufferGeometry();
+geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+geom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+const mat = new THREE.PointsMaterial({
+  size: PARTICLE_SIZE,
+  map: makeParticleSprite(),
+  vertexColors: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  transparent: true,
+  opacity: PARTICLE_OPACITY
+});
+const points = new THREE.Points(geom, mat);
+points.scale.setScalar(PARTICLE_SCALE);
+points.position.set(0, 3.2, -2);
+scene.add(points);
+
+let pointerX = 0, pointerY = 0;
+window.addEventListener('pointermove', (e) => {
+  pointerX = (e.clientX / window.innerWidth - 0.5) * 2;
+  pointerY = (e.clientY / window.innerHeight - 0.5) * 2;
+});
+
+window.addEventListener('resize', () => {
+  updateCamera();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const heroUi = document.getElementById('heroUi');
+const letter = document.getElementById('letter');
+const shapeBtn = document.getElementById('shapeBtn');
+
+const modes = ['galaxy', 'flowers', 'heart', 'eclipse'];
+const modeLabels = {
+  galaxy: 'Forma: Galaxia',
+  flowers: 'Forma: Flores',
+  heart: 'Forma: Corazón',
+  eclipse: 'Forma: Eclipse'
+};
+
+let mode = 'galaxy';
+let autoCycleTimer = 0;
+let autoLetterTimer = 0;
+let autoLetterDone = false;
+
+function setMode(nextMode) { mode = nextMode; shapeBtn.textContent = modeLabels[mode]; }
+
+shapeBtn.addEventListener('click', () => {
+  const idx = modes.indexOf(mode);
+  setMode(modes[(idx + 1) % modes.length]);
+});
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  setMode('flowers');
+  autoCycleTimer = 0; autoLetterTimer = 0; autoLetterDone = false;
+  heroUi.classList.add('hidden');
+  playAudio();
+});
+document.getElementById('openLetterBtn').addEventListener('click', () => {
+  letter.classList.toggle('open');
+  heroUi.classList.add('hidden');
+});
+document.getElementById('closeLetter').addEventListener('click', () => {
+  letter.classList.remove('open');
+});
+
+const clock = new THREE.Clock();
+
+function renderLoop() {
+  requestAnimationFrame(renderLoop);
+  const dt = Math.min(0.05, clock.getDelta());
+  const elapsed = clock.getElapsedTime();
+
+  if (heroUi.classList.contains('hidden') && !letter.classList.contains('open')) {
+    autoCycleTimer += dt;
+    if (autoCycleTimer >= 6.5) {
+      autoCycleTimer = 0;
+      const idx = modes.indexOf(mode);
+      setMode(modes[(idx + 1) % modes.length]);
+    }
+    if (!autoLetterDone) {
+      autoLetterTimer += dt;
+      if (autoLetterTimer >= 22) { autoLetterDone = true; letter.classList.add('open'); }
+    }
+  }
+
+  roseLight.intensity = 2.4 + Math.sin(elapsed * 2.5) * 0.6;
+
+  const pulse = mode === 'heart'
+    ? 1 + Math.pow(Math.sin(elapsed * 3.6), 4) * 0.12
+    : mode === 'flowers'
+      ? 1 + Math.sin(elapsed * 2.2) * 0.04
+      : 1 + Math.sin(elapsed * 1.4) * 0.025;
+
+  const arr = geom.attributes.position.array;
+  for (let i = 0; i < COUNT; i++) {
+    const i3 = i * 3;
+    let tx, ty, tz;
+    if (mode === 'galaxy') {
+      tx = galaxyPos[i3]; ty = galaxyPos[i3 + 1]; tz = galaxyPos[i3 + 2];
+    } else if (mode === 'flowers') {
+      const sway = Math.sin(elapsed * 1.6 + flowerPos[i3 + 1] * 0.35) * 0.18;
+      tx = (flowerPos[i3] + sway) * pulse;
+      ty = flowerPos[i3 + 1] * pulse;
+      tz = flowerPos[i3 + 2] * pulse;
+    } else if (mode === 'heart') {
+      tx = heartPos[i3] * pulse; ty = heartPos[i3 + 1] * pulse; tz = heartPos[i3 + 2] * pulse;
+    } else {
+      tx = eclipsePos[i3] * pulse; ty = eclipsePos[i3 + 1] * pulse; tz = eclipsePos[i3 + 2] * pulse;
+    }
+    arr[i3]     += (tx - arr[i3]) * 0.055;
+    arr[i3 + 1] += (ty - arr[i3 + 1]) * 0.055;
+    arr[i3 + 2] += (tz - arr[i3 + 2]) * 0.055;
+  }
+  geom.attributes.position.needsUpdate = true;
+
+  if (mode === 'galaxy') {
+    points.rotation.y = elapsed * 0.16 + pointerX * 0.35;
+    points.rotation.x += (0.38 + pointerY * 0.2 - points.rotation.x) * 0.05;
+  } else if (mode === 'eclipse') {
+    points.rotation.y = elapsed * 0.24 + pointerX * 0.3;
+    points.rotation.x += (0.18 + pointerY * 0.15 - points.rotation.x) * 0.05;
+  } else {
+    points.rotation.y = Math.sin(elapsed * 0.5) * 0.3 + pointerX * 0.3;
+    points.rotation.x += (pointerY * 0.18 - points.rotation.x) * 0.05;
+  }
+
+  for (const c of candles) {
+    const flicker = 0.6 + Math.sin(elapsed * 14 + c.flame.position.x * 5) * 0.25 + Math.random() * 0.15;
+    c.light.intensity = c.base * flicker;
+    c.flame.material.opacity = 0.75 + Math.random() * 0.25;
+    c.flame.scale.x = 0.4 + Math.random() * 0.12;
+  }
+
+  for (const bat of bats) {
+    const d = bat.userData;
+    const a = elapsed * d.speed + d.phase;
+    bat.position.x = Math.cos(a) * d.radius;
+    bat.position.z = Math.sin(a) * d.radius - 5;
+    bat.position.y = d.yBase + Math.sin(elapsed * 2 + d.phase) * d.yAmp;
+    bat.scale.x = 1.3 + Math.sin(elapsed * 16 + d.phase) * 0.35;
+  }
+
+  for (const crow of crows) {
+    const d = crow.userData;
+    const a = elapsed * d.speed + d.phase;
+    crow.position.x = Math.cos(a) * d.radius;
+    crow.position.z = Math.sin(a) * d.radius - 6;
+    crow.position.y = d.yBase + Math.sin(elapsed * 1.5 + d.phase) * d.yAmp;
+    crow.scale.x = 1.8 + Math.sin(elapsed * 9 + d.phase) * 0.25;
+  }
+
+  fogParticles.rotation.y = elapsed * 0.015;
+  bloodGlow.material.opacity = 0.65 + Math.sin(elapsed * 1.3) * 0.15;
+
+  composer.render();
+}
+
+renderLoop();
+</script>
+</body>
+</html>
